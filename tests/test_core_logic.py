@@ -41,3 +41,10 @@ def test_actions_for_high_risk_fraud_include_card_block():
     actions = suggest_actions("Fraud", "High", [])
     assert any("Block card" in a for a in actions)
     assert suggest_actions("Unknown", "Low", []) == ["Route to a human support agent"]
+
+
+def test_clean_llm_text_strips_letter_format():
+    from bank_ai.generator import clean_llm_text
+    raw = ("Dear [Customer],\n\nWe will block your card. See our FAQs at [FAQ link].\n\n"
+           "Best regards,\n\n[Your Name]\nCustomer Support Team")
+    assert clean_llm_text(raw) == "We will block your card. See our FAQs."

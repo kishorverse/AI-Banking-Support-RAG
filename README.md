@@ -83,7 +83,7 @@ Run tests: `python -m pytest tests`
 | Policy section Hit@3 | **69%** | Is the exact § section in the top 3? |
 | Policy MRR | **0.91** | |
 | Similar-case category precision@3 | **100%** | Retrieved past tickets share the query's category |
-| Response semantic similarity to reference answer | **0.59** (template mode) | Cosine similarity of MiniLM embeddings, leave-one-out (the QA pair itself is hidden) |
+| Response semantic similarity to reference answer | **0.615** with local LLM (template: 0.59); ≥0.7 for 30% of answers (template: 15%) | Cosine similarity of MiniLM embeddings, leave-one-out (the QA pair itself is hidden) |
 | End-to-end risk accuracy | **85%** | Final risk (ML + rules) vs the QA `risk_level` |
 | Fraud model (RandomForest) | ROC-AUC 1.00 | 25% stratified hold-out |
 

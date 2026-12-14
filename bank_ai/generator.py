@@ -8,9 +8,12 @@ from bank_ai.config import LLM_MODEL_NAME, LOCAL_LLM_NAME
 FAQ_MATCH_THRESHOLD = 0.60  # cosine similarity above which an FAQ answer is reused verbatim
 
 SYSTEM_PROMPT = """You are a customer-support assistant for an Indian retail bank.
-Write the reply directly to the customer, addressing them as "you".
-Answer using ONLY facts stated in the bank policies, past resolved cases and FAQ answers
-provided in <context>; never invent numbers, scores, dates or reasons that are not in it.
+Write a chat reply directly to the customer, addressing them as "you", with no letter greeting,
+signature or placeholders such as [Name] or [link].
+Answer using ONLY facts stated in the bank policies and FAQ answers provided in <context>;
+never invent numbers, scores, dates or reasons that are not in it. Past cases belong to OTHER
+customers: use them only to see how such issues are resolved, never repeat their personal details
+(scores, amounts, dates, reference numbers) as if they were this customer's.
 Cite the policy section you rely on (for example "Fraud Handling Policy §3").
 If the context does not cover the question, say so and offer to connect the customer to an agent.
 Never ask the customer for their OTP, PIN, CVV or password. Keep the reply under 120 words,
@@ -45,6 +48,17 @@ def build_user_message(query: str, context: dict, analysis: dict, actions: list[
             f"Customer query: {query}")
 
 
+LETTER_LINE = re.compile(r"^\s*(dear\b.*|(best|kind|warm) regards,?|sincerely,?|\[[^\]]*\]"
+                         r"|customer (support|service) team)\s*$", re.IGNORECASE | re.MULTILINE)
+PLACEHOLDER = re.compile(r"\s*(?:at|here:?)?\s*\[[^\]\n]{1,30}\]")
+
+
+def clean_llm_text(text: str) -> str:
+    """Small local models write letters; strip greeting/sign-off lines and [placeholders]."""
+    text = PLACEHOLDER.sub("", LETTER_LINE.sub("", text))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
 @lru_cache(maxsize=1)
 def get_local_llm():
     """Load the local chat model once (GPU if available, otherwise CPU)."""
@@ -75,8 +89,8 @@ def generate_with_local_llm(query: str, context: dict, analysis: dict,
     with torch.no_grad():
         output = model.generate(**inputs, max_new_tokens=300, do_sample=False,
                                 repetition_penalty=1.1)
-    text = tokenizer.decode(output[0, inputs["input_ids"].shape[1]:],
-                            skip_special_tokens=True).strip()
+    text = clean_llm_text(tokenizer.decode(output[0, inputs["input_ids"].shape[1]:],
+                                           skip_special_tokens=True))
     if not text:
         raise RuntimeError("Local LLM returned an empty answer.")
     return text
